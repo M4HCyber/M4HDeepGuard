@@ -2,28 +2,13 @@
 # 🛡️ M4HDeepGuard
 
 **AI-Powered Deepfake Voice & Video Detection for Social Engineering Defense**
+**Final Year Project Supervised by: Assoc. Prof. Faruk L. Gambo**
 
 M4HDeepGuard is a full-stack SaaS platform that analyzes uploaded video and audio
 for signs of AI-generated (deepfake) manipulation, returning an explainable
 verdict — not just a binary yes/no — so individuals, journalists, financial
 institutions, and security teams can catch synthetic-media social engineering
 attacks before they succeed.
-
----
-
-## ⚠️ Important: Model Weights
-
-This repository ships a **complete, production-architected inference pipeline**
-(frame extraction, face detection, EfficientNet-B4 + temporal aggregation for
-video; MFCC/Mel-spectrogram extraction + CNN-LSTM for audio; Grad-CAM
-explainability) but **does not include trained deepfake-detection weights**.
-Training those requires GPU infrastructure and labeled datasets (e.g.
-FaceForensics++, DFDC, ASVspoof) outside the scope of this repository.
-
-Until real weights are supplied, the system runs in **placeholder mode** — the
-full pipeline executes end-to-end, but results are clearly labeled as
-placeholder output. See [`backend/ml/README.md`](backend/ml/README.md) for how
-to plug in trained weights.
 
 ---
 
@@ -82,7 +67,7 @@ cd frontend && npm install && npm run test
 
 ## License
 
-Proprietary — for portfolio/demonstration purposes.
+Proprietary — Final Year Project
 =======
 # M4HDeepGuard
 AI-powered platform that analyzes uploaded video/audio to detect deepfakes and AI-generated voice clones, aimed at social-engineering defense for individuals, journalists, financial institutions, and security teams.
