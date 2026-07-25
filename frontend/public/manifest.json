@@ -1,0 +1,16 @@
+{
+  "name": "M4HDeepGuard",
+  "short_name": "M4HDeepGuard",
+  "description": "AI-Powered Deepfake Voice & Video Detection for Social Engineering Defense",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d0a14",
+  "theme_color": "#0d0a14",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

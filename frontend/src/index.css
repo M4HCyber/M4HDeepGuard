@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Dark theme (default) */
+    --color-base: 13 10 20;         /* #0d0a14 */
+    --color-surface: 21 15 34;      /* #150f22 */
+    --color-elevated: 27 19 48;     /* #1b1330 */
+    --color-border: 42 33 64;       /* #2a2140 */
+    --color-ink: 232 230 240;       /* #e8e6f0 */
+    --color-ink-muted: 157 151 181; /* #9d97b5 */
+    --color-ink-faint: 101 95 125;  /* #655f7d */
+
+    /* Accent text (teal) — bright enough to glow on dark, adapts in light mode below */
+    --color-brand-300: 101 220 213; /* #65DCD5 */
+    --color-brand-400: 61 201 193;  /* #3dc9c1 */
+    --color-brand-500: 43 168 161;  /* #2ba8a1 */
+
+    --color-safe: 34 197 94;   /* #22c55e — reads well on dark */
+    --color-danger: 248 113 113; /* #f87171 — reads well on dark */
+    --color-veil: 255 255 255; /* white overlay tint — lightens on dark bg */
+  }
+
+  html.light {
+    /* Light theme — genuinely white, not just "less dark" */
+    --color-base: 255 255 255;      /* #ffffff */
+    --color-surface: 247 247 250;   /* #f7f7fa */
+    --color-elevated: 255 255 255;  /* #ffffff, relies on border + shadow for separation */
+    --color-border: 228 228 235;    /* #e4e4eb */
+    --color-ink: 23 23 33;          /* #171721 */
+    --color-ink-muted: 91 86 112;   /* #5b5670 */
+    --color-ink-faint: 130 126 150; /* #827e96 */
+
+    /* Darker teal so accent text still passes AA contrast on white */
+    --color-brand-300: 15 118 110;  /* #0f766e */
+    --color-brand-400: 15 118 110;  /* #0f766e */
+    --color-brand-500: 13 109 99;   /* #0d6d63 */
+
+    --color-safe: 21 128 61;   /* #15803d — passes AA on white */
+    --color-danger: 220 38 38; /* #dc2626 — passes AA on white */
+    --color-veil: 0 0 0; /* black overlay tint — darkens on light bg */
+  }
+
+  html {
+    color-scheme: dark;
+  }
+  html.light {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-base text-ink;
+    font-feature-settings: "cv11", "ss01";
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  * {
+    @apply border-base-border;
+  }
+
+  ::selection {
+    background: rgba(101, 220, 213, 0.3);
+  }
+
+  /* Visible keyboard focus everywhere, per accessibility requirements */
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-brand-300));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Signature scan-line element used sparingly: upload/analysis state, hero accent */
+  .scan-sweep {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .scan-sweep::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 40%;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      rgba(101, 220, 213, 0.35),
+      transparent
+    );
+    animation: scan 2.4s linear infinite;
+  }
+
+  .glass {
+    background: rgba(21, 15, 34, 0.6);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  html.light .glass {
+    background: rgba(255, 255, 255, 0.75);
+  }
+
+  /* Mesh gradient tuned separately per theme: the dark version reads as
+     ambient glow; the same opacities on white would look like muddy
+     smudges, so light mode gets a much softer, barely-there version. */
+  .bg-mesh-gradient {
+    background-image: radial-gradient(at 20% 0%, rgba(101,220,213,0.18) 0px, transparent 50%),
+      radial-gradient(at 80% 10%, rgba(67,99,126,0.20) 0px, transparent 50%),
+      radial-gradient(at 50% 100%, rgba(50,30,72,0.35) 0px, transparent 50%);
+  }
+  html.light .bg-mesh-gradient {
+    background-image: radial-gradient(at 20% 0%, rgba(101,220,213,0.08) 0px, transparent 50%),
+      radial-gradient(at 80% 10%, rgba(67,99,126,0.06) 0px, transparent 50%),
+      radial-gradient(at 50% 100%, rgba(217,255,244,0.5) 0px, transparent 50%);
+  }
+}

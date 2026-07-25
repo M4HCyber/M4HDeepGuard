@@ -1,0 +1,48 @@
+# M4HDeepGuard Celery Worker - shares the backend runtime image so ML
+# dependencies (TensorFlow, OpenCV, Librosa) and app code stay in sync.
+FROM python:3.11-slim AS builder
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libgl1 \
+    libglib2.0-0 \
+    ffmpeg \
+    libmagic1 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.11-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    ffmpeg \
+    libmagic1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -r m4hdeepguard && useradd -r -g m4hdeepguard -d /app m4hdeepguard
+
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+COPY . .
+
+RUN mkdir -p /data/uploads /data/reports /data/models && \
+    chown -R m4hdeepguard:m4hdeepguard /app /data
+
+USER m4hdeepguard
+
+# Recycling workers periodically (--max-tasks-per-child) keeps TensorFlow's
+# memory footprint from creeping up across many inference jobs.
+CMD ["celery", "-A", "celery_app.celery", "worker", \
+     "--loglevel=INFO", "--concurrency=2", "--max-tasks-per-child=50"]
