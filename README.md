@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🛡️ M4HDeepGuard
 
 **AI-Powered Deepfake Voice & Video Detection for Social Engineering Defense**
@@ -82,3 +83,7 @@ cd frontend && npm install && npm run test
 ## License
 
 Proprietary — for portfolio/demonstration purposes.
+=======
+# M4HDeepGuard
+AI-powered platform that analyzes uploaded video/audio to detect deepfakes and AI-generated voice clones, aimed at social-engineering defense for individuals, journalists, financial institutions, and security teams.
+>>>>>>> 7aeb99a59575299a321f3098967ecf8f9c31bcc9
