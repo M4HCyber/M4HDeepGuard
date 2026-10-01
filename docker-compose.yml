@@ -59,7 +59,7 @@ services:
       redis:
         condition: service_healthy
     command: >
-      sh -c "flask db upgrade && python app.py"
+       sh -c "python -m flask db upgrade && python app.py"
 
   worker:
     build:

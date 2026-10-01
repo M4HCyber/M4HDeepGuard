@@ -7,7 +7,7 @@ const FEATURES = [
     icon: Video,
     title: "Video deepfake detection",
     description:
-      "EfficientNet-B4 with temporal aggregation analyzes faces across sampled frames to catch blending artifacts and inconsistencies.",
+      "Xception with temporal LSTM aggregation analyzes faces across sampled frames to catch blending artifacts and inconsistencies.",
   },
   {
     icon: AudioLines,

@@ -32,7 +32,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH="/app"
 
 WORKDIR /app
 COPY . .
@@ -42,7 +43,6 @@ RUN mkdir -p /data/uploads /data/reports /data/models && \
 
 USER m4hdeepguard
 
-# Recycling workers periodically (--max-tasks-per-child) keeps TensorFlow's
-# memory footprint from creeping up across many inference jobs.
+# A single long-lived process keeps the warmed TensorFlow model in memory.
 CMD ["celery", "-A", "celery_app.celery", "worker", \
-     "--loglevel=INFO", "--concurrency=2", "--max-tasks-per-child=50"]
+    "--loglevel=INFO", "--pool=solo", "--concurrency=1"]

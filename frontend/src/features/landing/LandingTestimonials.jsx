@@ -5,19 +5,19 @@ const TESTIMONIALS = [
   {
     quote:
       "We caught a cloned-voice vishing attempt against our finance team within a minute of upload. This tool paid for itself on day one.",
-    name: "Priya Nair",
+    name: "Assoc. Proff. Farouq L Gambo",
     role: "Head of Security, fintech scale-up",
   },
   {
     quote:
       "As an investigative journalist, verifying source footage used to take hours of manual review. Now it's part of my standard workflow.",
-    name: "Marcus Webb",
+    name: "Dr. Ayuba John",
     role: "Independent investigative journalist",
   },
   {
     quote:
       "The Grad-CAM visualization is what sold our compliance team — they wanted to see the 'why,' not just a score.",
-    name: "Elena Kovacs",
+    name: "Malama Naja'atu Basiru Sunusi",
     role: "Compliance Lead, regional bank",
   },
 ];

@@ -12,6 +12,30 @@ from repositories.system_repository import ModelVersionRepository, NotificationR
 from models.analysis import MediaType, Verdict
 
 
+_detector_cache = {}
+
+
+def _get_detector(media_type, weights_folder, placeholder_mode):
+    cache_key = (media_type.value, weights_folder, placeholder_mode)
+    detector = _detector_cache.get(cache_key)
+    if detector is not None:
+        return detector
+
+    if media_type == MediaType.VIDEO:
+        from ml.video.detector import VideoDetector
+        detector = VideoDetector(
+            ModelVersionRepository(), weights_folder, placeholder_mode
+        )
+    else:
+        from ml.audio.detector import AudioDetector
+        detector = AudioDetector(
+            ModelVersionRepository(), weights_folder, placeholder_mode
+        )
+
+    _detector_cache[cache_key] = detector
+    return detector
+
+
 @celery.task(bind=True, name="tasks.run_detection_job", max_retries=2, default_retry_delay=10)
 def run_detection_job(self, job_id):
     job_repo = AnalysisJobRepository()
@@ -30,16 +54,11 @@ def run_detection_job(self, job_id):
         reports_folder = current_app.config["REPORTS_FOLDER"]
         placeholder_mode = current_app.config["ML_PLACEHOLDER_MODE"]
 
-        if job.media_type == MediaType.VIDEO:
-            from ml.video.detector import VideoDetector
-            detector = VideoDetector(
-                ModelVersionRepository(), current_app.config["MODEL_WEIGHTS_FOLDER"], placeholder_mode
-            )
-        else:
-            from ml.audio.detector import AudioDetector
-            detector = AudioDetector(
-                ModelVersionRepository(), current_app.config["MODEL_WEIGHTS_FOLDER"], placeholder_mode
-            )
+        detector = _get_detector(
+            job.media_type,
+            current_app.config["MODEL_WEIGHTS_FOLDER"],
+            placeholder_mode,
+        )
 
         output = detector.predict(absolute_path, reports_folder)
 

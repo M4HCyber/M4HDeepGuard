@@ -1,11 +1,12 @@
 """
-M4HDeepGuard - AudioDetector: orchestrates MFCC/Mel extraction,
-CNN-LSTM inference, and MFCC visualization for explainability.
+ M4HDeepGuard - AudioDetector: orchestrates mel-spectrogram extraction,
+ CNN inference, and spectrogram visualization for explainability.
 """
+import os
 import numpy as np
 
 from ml.base import BaseDetector, DetectionOutput
-from ml.audio.preprocessing import load_audio, extract_mfcc, extract_mel_spectrogram, render_mfcc_visualization
+from ml.audio.preprocessing import load_audio, extract_mel_spectrogram, render_mfcc_visualization
 from ml.audio.model import AudioModelWrapper
 from models.system import ModelType
 
@@ -15,28 +16,28 @@ DEEPFAKE_THRESHOLD = 0.5
 class AudioDetector(BaseDetector):
     model_type = ModelType.AUDIO_CNN_LSTM
 
-    def _load_model(self, time_steps):
+    def _load_model(self):
         version = self._active_version()
         weights_path = version.weights_path if (version and not self.placeholder_mode) else None
-        return AudioModelWrapper(weights_path=weights_path, placeholder_mode=self.placeholder_mode, time_steps=time_steps)
+        if weights_path and not os.path.isabs(weights_path):
+            weights_path = os.path.join(self.weights_folder, weights_path)
+        return AudioModelWrapper(weights_path=weights_path, placeholder_mode=self.placeholder_mode)
 
     def predict(self, file_path, reports_folder):
         def _run():
             audio, sr = load_audio(file_path)
-            mfcc = extract_mfcc(audio, sr)
             mel_db = extract_mel_spectrogram(audio, sr)
 
-            time_steps = mfcc.shape[1]
-            model_wrapper = self._load_model(time_steps)
+            model_wrapper = self._load_model()
 
-            # (n_mfcc, time) -> (1, time, n_mfcc, 1) to match model input
-            mfcc_input = np.expand_dims(np.expand_dims(mfcc.T, axis=0), axis=-1)
-            probability = model_wrapper.predict_batch(mfcc_input)
+            # The training notebook expects (batch, mel_bins, time_steps).
+            spectrogram_input = mel_db[np.newaxis, ...]
+            probability = model_wrapper.predict_batch(spectrogram_input)
 
-            mfcc_filename = render_mfcc_visualization(mfcc, mel_db, sr, reports_folder)
-            return probability, mfcc_filename
+            spectrogram_filename = render_mfcc_visualization(mel_db, sr, reports_folder)
+            return probability, spectrogram_filename
 
-        (probability, mfcc_filename), elapsed_ms = self._timed(_run)
+        (probability, spectrogram_filename), elapsed_ms = self._timed(_run)
 
         verdict = "deepfake" if probability >= DEEPFAKE_THRESHOLD else "authentic"
         confidence = abs(probability - 0.5) * 2
@@ -52,17 +53,17 @@ class AudioDetector(BaseDetector):
             inference_time_ms=round(elapsed_ms, 2),
             explanation=explanation,
             recommendations=self._default_recommendations(verdict),
-            mfcc_image_path=mfcc_filename,
+            mfcc_image_path=spectrogram_filename,
             raw_model_output={
                 "placeholder": self.placeholder_mode,
+                "modelInputShape": [128, 87],
                 "deepfakeThreshold": DEEPFAKE_THRESHOLD,
             },
         )
 
     def _build_explanation(self, verdict, probability):
         base = (
-            "Analyzed the audio's MFCC and Mel-spectrogram features using a CNN-LSTM "
-            "architecture modeling spectral texture and temporal (pitch/formant) consistency. "
+            "Analyzed a 2-second mel spectrogram using the trained convolutional audio classifier. "
         )
         if verdict == "deepfake":
             base += (

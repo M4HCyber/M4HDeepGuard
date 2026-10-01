@@ -14,11 +14,32 @@ from core.errors import ValidationError
 # Magic-byte signatures we accept per media category.
 # python-magic gives us a sniffed MIME type; we cross-check against an allowlist.
 ALLOWED_VIDEO_MIME = {"video/mp4", "video/quicktime", "video/x-msvideo", "video/avi"}
-ALLOWED_AUDIO_MIME = {"audio/mpeg", "audio/wav", "audio/x-wav", "audio/flac", "audio/x-flac"}
+ALLOWED_AUDIO_MIME = {
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/mpeg3",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/flac",
+    "audio/x-flac",
+}
 
 
 def _extension_of(filename):
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+
+def _looks_like_mp3(header_bytes):
+    """Recognize MP3 ID3 metadata or an MPEG audio frame sync."""
+    if header_bytes.startswith(b"ID3"):
+        return True
+
+    return any(
+        header_bytes[index] == 0xFF
+        and header_bytes[index + 1] & 0xE0 == 0xE0
+        and header_bytes[index + 1] & 0x06
+        for index in range(len(header_bytes) - 1)
+    )
 
 
 def detect_media_type(filename):
@@ -44,6 +65,7 @@ def validate_and_store_upload(file_storage):
     """
     original_filename = file_storage.filename or "upload"
     media_type = detect_media_type(original_filename)
+    ext = _extension_of(original_filename)
 
     # Read a small header chunk to sniff real content type without loading whole file
     header_bytes = file_storage.stream.read(2048)
@@ -51,13 +73,16 @@ def validate_and_store_upload(file_storage):
     sniffed_mime = magic.from_buffer(header_bytes, mime=True)
 
     allowed_mimes = ALLOWED_VIDEO_MIME if media_type == "video" else ALLOWED_AUDIO_MIME
-    if sniffed_mime not in allowed_mimes:
+    content_matches_extension = sniffed_mime in allowed_mimes
+    if ext == "mp3" and not content_matches_extension:
+        content_matches_extension = _looks_like_mp3(header_bytes)
+
+    if not content_matches_extension:
         raise ValidationError(
             "File content does not match its extension.",
             details={"detected": sniffed_mime},
         )
 
-    ext = _extension_of(original_filename)
     stored_filename = f"{uuid.uuid4().hex}.{ext}"
     absolute_path = os.path.join(current_app.config["UPLOAD_FOLDER"], stored_filename)
 

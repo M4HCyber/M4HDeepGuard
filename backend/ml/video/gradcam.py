@@ -11,15 +11,21 @@ import tensorflow as tf
 import cv2
 
 
-def compute_gradcam_heatmap(efficientnet_backbone, frame_batch_single, last_conv_layer_name="top_conv"):
+def compute_gradcam_heatmap(
+    efficientnet_backbone,
+    frame_batch_single,
+    last_conv_layer_name="top_conv",
+    grad_model=None,
+):
     """
     frame_batch_single: shape (1, 224, 224, 3) — a single representative frame.
     Returns a normalized heatmap (H, W) in range [0, 1].
     """
-    grad_model = tf.keras.models.Model(
-        inputs=efficientnet_backbone.inputs,
-        outputs=[efficientnet_backbone.get_layer(last_conv_layer_name).output, efficientnet_backbone.output],
-    )
+    if grad_model is None:
+        grad_model = tf.keras.models.Model(
+            inputs=efficientnet_backbone.input,
+            outputs=[efficientnet_backbone.get_layer(last_conv_layer_name).output, efficientnet_backbone.output],
+        )
 
     with tf.GradientTape() as tape:
         conv_output, predictions = grad_model(frame_batch_single)

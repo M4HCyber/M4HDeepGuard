@@ -1,53 +1,52 @@
 """
 M4HDeepGuard - Audio deepfake/voice-clone classifier architecture.
-CNN feature extraction over MFCC frames -> LSTM temporal modeling -> binary head.
+Convolutional feature extraction over mel-spectrogram input -> binary head.
 
-In placeholder mode, weights are randomly initialized (not fine-tuned on any
-voice-spoofing dataset) — see ml/README.md.
+In placeholder mode, weights are randomly initialized; production mode loads
+the trained spectrogram CNN checkpoint from the audio folder.
 """
+import os
 import tensorflow as tf
+from functools import lru_cache
 from tensorflow.keras import layers, models
 
-from ml.audio.preprocessing import N_MFCC
+from ml.audio.preprocessing import MEL_TIME_STEPS, N_MELS
 
 
-def build_audio_model(n_mfcc=N_MFCC, time_steps=None):
-    """
-    Input: (time_steps, n_mfcc) MFCC sequence.
-    CNN blocks extract local spectral-temporal patterns; LSTM models
-    longer-range temporal dependencies (pitch/formant consistency etc);
-    dense head outputs deepfake probability.
-    """
-    mfcc_input = layers.Input(shape=(time_steps, n_mfcc, 1), name="mfcc_sequence")
+def build_audio_model():
+    """Build the same spectrogram CNN used by the inserted training notebook."""
+    model = models.Sequential(name="m4hdeepguard_audio_detector")
+    model.add(layers.Reshape((N_MELS, MEL_TIME_STEPS, 1), input_shape=(N_MELS, MEL_TIME_STEPS)))
+    model.add(layers.Conv2D(64, (3, 3), padding="same", activation="relu"))
+    model.add(layers.Conv2D(64, (3, 3), padding="same", activation="relu"))
+    model.add(layers.MaxPool2D((2, 2)))
+    model.add(layers.Conv2D(128, (3, 3), padding="same", activation="relu"))
+    model.add(layers.Conv2D(128, (3, 3), padding="same", activation="relu"))
+    model.add(layers.MaxPool2D((2, 2)))
+    model.add(layers.Flatten())
+    model.add(layers.Dense(256, activation="relu"))
+    model.add(layers.Dense(256, activation="relu"))
+    model.add(layers.Dense(1, activation="sigmoid"))
+    return model
 
-    x = layers.Conv2D(32, (3, 3), activation="relu", padding="same")(mfcc_input)
-    x = layers.BatchNormalization()(x)
-    x = layers.MaxPooling2D((2, 2))(x)
 
-    x = layers.Conv2D(64, (3, 3), activation="relu", padding="same")(x)
-    x = layers.BatchNormalization()(x)
-    x = layers.MaxPooling2D((2, 2))(x)
-
-    # Reshape (time, freq, channels) -> (time, features) for LSTM
-    shape = x.shape
-    x = layers.Reshape((shape[1], shape[2] * shape[3]))(x)
-
-    x = layers.Bidirectional(layers.LSTM(64, return_sequences=False))(x)
-    x = layers.Dense(32, activation="relu")(x)
-    x = layers.Dropout(0.3)(x)
-    output = layers.Dense(1, activation="sigmoid", name="deepfake_probability")(x)
-
-    return models.Model(inputs=mfcc_input, outputs=output, name="m4hdeepguard_audio_detector")
+@lru_cache(maxsize=8)
+def _load_audio_model(weights_path, placeholder_mode):
+    if weights_path and not placeholder_mode:
+        return tf.keras.models.load_model(weights_path, compile=False)
+    return build_audio_model()
 
 
 class AudioModelWrapper:
-    def __init__(self, weights_path=None, placeholder_mode=True, time_steps=188):
+    def __init__(self, weights_path=None, placeholder_mode=True):
         self.placeholder_mode = placeholder_mode
-        self.model = build_audio_model(time_steps=time_steps)
-        if weights_path and not placeholder_mode:
-            self.model.load_weights(weights_path)
+        if weights_path is None and not placeholder_mode:
+            weights_path = os.path.join(os.path.dirname(__file__), "deepfake_audio_detector.h5")
+        if not placeholder_mode and not os.path.exists(weights_path):
+            raise FileNotFoundError(f"Trained audio model not found at: {weights_path}")
+        self.model = _load_audio_model(weights_path, placeholder_mode)
 
-    def predict_batch(self, mfcc_batch):
-        """mfcc_batch: shape (1, time_steps, n_mfcc, 1) -> probability float."""
-        probability = float(self.model.predict(mfcc_batch, verbose=0)[0][0])
+    def predict_batch(self, spectrogram_batch):
+        """spectrogram_batch: shape (1, 128, 87) -> fake probability float."""
+        probability = float(self.model(spectrogram_batch, training=False).numpy()[0][0])
         return probability

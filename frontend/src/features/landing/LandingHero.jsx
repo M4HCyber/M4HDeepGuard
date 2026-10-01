@@ -1,9 +1,10 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
 import Button from "../../components/ui/Button";
 import { useMotionStore } from "../../store/motionStore";
+import blumenthalVideo from "../../assets/blumenthal-deepfake.mp4";
 
 // Three.js is a meaningful chunk of JS — only the landing page pays for it,
 // and only when motion is actually going to render (see check below).
@@ -13,6 +14,13 @@ const HeroAccentOrFallback = lazy(() =>
 
 export function LandingHero() {
   const shouldRender3D = useMotionStore((s) => !s.reduceMotion && s.supportsWebGL);
+  const videoRef = useRef(null);
+
+  const seekToAnalysisMoment = () => {
+    if (videoRef.current) {
+      videoRef.current.currentTime = 20;
+    }
+  };
 
   return (
     <section className="relative overflow-hidden bg-mesh-gradient">
@@ -69,13 +77,33 @@ export function LandingHero() {
 
           <div className="relative rounded-3xl border border-veil/10 glass shadow-glow p-6 overflow-hidden">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs text-ink-faint font-mono">analysis_0x8f21.mp4</span>
+              <span className="text-xs text-ink-faint font-mono truncate">blumenthal_deepfake.mp4</span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-danger/15 text-danger font-medium">
                 DEEPFAKE DETECTED
               </span>
             </div>
-            <div className="aspect-video rounded-xl bg-gradient-to-br from-brand-900/40 to-base-surface border border-veil/5 flex items-center justify-center">
-              <ShieldCheck className="h-12 w-12 text-brand-500/40" />
+            <div className="relative aspect-video rounded-xl bg-black border border-veil/10 overflow-hidden shadow-2xl">
+              <video
+                ref={videoRef}
+                className="h-full w-full object-cover"
+                src={blumenthalVideo}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                onLoadedMetadata={seekToAnalysisMoment}
+                aria-label="Deepfake video analysis sample"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/10" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 flex items-end justify-between">
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-white/60">Live scan</p>
+                  <p className="text-sm font-semibold text-white">Synthetic motion signature found</p>
+                </div>
+                <div className="h-2 w-2 rounded-full bg-danger shadow-[0_0_14px_rgba(248,113,113,0.9)]" />
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-brand-300/70 shadow-[0_0_16px_rgba(101,220,213,0.9)] animate-pulse" />
             </div>
             <div className="grid grid-cols-3 gap-3 mt-4">
               {[

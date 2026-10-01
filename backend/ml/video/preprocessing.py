@@ -1,11 +1,21 @@
 """
 M4HDeepGuard - Video preprocessing: frame extraction + face detection.
+
+Matches the exact preprocessing used to train the deployed Xception-LSTM
+checkpoint: dlib HOG face detector, conservative padded crop (30% margin),
+15 uniformly-sampled frames per video. If inference preprocessing doesn't
+match training preprocessing, accuracy degrades even with correct weights,
+so these constants and the crop logic are intentionally kept identical to
+the training notebook rather than "improved."
 """
 import cv2
 import numpy as np
+import dlib
 
-FRAME_SAMPLE_COUNT = 16
-FACE_CASCADE_PATH = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+FRAME_SAMPLE_COUNT = 15
+PADDING_FACTOR = 1.3
+
+_face_detector = dlib.get_frontal_face_detector()
 
 
 def extract_sampled_frames(video_path, num_frames=FRAME_SAMPLE_COUNT):
@@ -19,13 +29,14 @@ def extract_sampled_frames(video_path, num_frames=FRAME_SAMPLE_COUNT):
         cap.release()
         raise ValueError("Video contains no readable frames.")
 
-    indices = np.linspace(0, max(total_frames - 1, 0), num=min(num_frames, total_frames), dtype=int)
+    step = max(total_frames // num_frames, 1)
     frames = []
-    for idx in indices:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
+    for i in range(num_frames):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, i * step)
         success, frame = cap.read()
-        if success:
-            frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        if not success:
+            break
+        frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
     cap.release()
 
     if not frames:
@@ -33,29 +44,44 @@ def extract_sampled_frames(video_path, num_frames=FRAME_SAMPLE_COUNT):
     return frames
 
 
-def detect_and_crop_faces(frames, target_size=(224, 224)):
+def detect_and_crop_faces(frames, target_size=(224, 224), padding_factor=PADDING_FACTOR):
     """
-    Runs Haar-cascade face detection per frame and returns cropped, resized face
-    regions. Falls back to a center-crop of the full frame if no face is found,
-    so the pipeline degrades gracefully rather than failing outright.
+    Runs dlib's HOG face detector per frame and returns conservatively
+    padded, resized face crops. If no face is found (or the crop is
+    degenerate), falls back to resizing the full frame — matching the
+    training notebook's fallback exactly, rather than a center-crop.
     """
-    face_cascade = cv2.CascadeClassifier(FACE_CASCADE_PATH)
     cropped = []
 
     for frame in frames:
         gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
-        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60))
+        faces = _face_detector(gray)
+        frame_h, frame_w = frame.shape[:2]
 
+        used_face_crop = False
         if len(faces) > 0:
-            x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
-            face_crop = frame[y:y + h, x:x + w]
-        else:
-            h, w = frame.shape[:2]
-            side = min(h, w)
-            top, left = (h - side) // 2, (w - side) // 2
-            face_crop = frame[top:top + side, left:left + side]
+            d = faces[0]
+            y_center = (d.top() + d.bottom()) // 2
+            x_center = (d.left() + d.right()) // 2
+            h = d.bottom() - d.top()
+            w = d.right() - d.left()
 
-        resized = cv2.resize(face_crop, target_size)
-        cropped.append(resized.astype(np.float32) / 255.0)
+            h_pad = int(h * padding_factor)
+            w_pad = int(w * padding_factor)
+
+            y1 = max(0, y_center - h_pad // 2)
+            y2 = min(frame_h, y_center + h_pad // 2)
+            x1 = max(0, x_center - w_pad // 2)
+            x2 = min(frame_w, x_center + w_pad // 2)
+
+            face_crop = frame[y1:y2, x1:x2]
+            if face_crop.size != 0:
+                resized = cv2.resize(face_crop, target_size)
+                cropped.append(resized.astype(np.float32) / 255.0)
+                used_face_crop = True
+
+        if not used_face_crop:
+            resized = cv2.resize(frame, target_size)
+            cropped.append(resized.astype(np.float32) / 255.0)
 
     return np.stack(cropped, axis=0)  # shape: (num_frames, H, W, 3)

@@ -1,15 +1,23 @@
 """
 M4HDeepGuard - VideoDetector: orchestrates frame extraction, face detection,
-EfficientNet-B4 + temporal aggregation inference, and Grad-CAM explanation.
+Xception + temporal LSTM inference, and Grad-CAM explanation.
 """
+
 import os
 import numpy as np
 
 from ml.base import BaseDetector, DetectionOutput
-from ml.video.preprocessing import extract_sampled_frames, detect_and_crop_faces
-from ml.video.model import VideoModelWrapper
-from ml.video.gradcam import compute_gradcam_heatmap, render_gradcam_overlay
+from ml.video.preprocessing import (
+    extract_sampled_frames,
+    detect_and_crop_faces
+)
+from ml.video.model import FAST_FRAME_COUNT, VideoModelWrapper
+from ml.video.gradcam import (
+    compute_gradcam_heatmap,
+    render_gradcam_overlay
+)
 from models.system import ModelType
+
 
 DEEPFAKE_THRESHOLD = 0.5
 
@@ -20,27 +28,36 @@ class VideoDetector(BaseDetector):
     def _load_model(self):
         if self._model is not None:
             return self._model
+
         version = self._active_version()
         weights_path = version.weights_path if (version and not self.placeholder_mode) else None
-        self._model = VideoModelWrapper(weights_path=weights_path, placeholder_mode=self.placeholder_mode)
+        if weights_path and not os.path.isabs(weights_path):
+            weights_path = os.path.join(self.weights_folder, weights_path)
+
+        self._model = VideoModelWrapper(
+            weights_path=weights_path,
+            placeholder_mode=self.placeholder_mode,
+        )
+
         return self._model
 
     def predict(self, file_path, reports_folder):
         model_wrapper = self._load_model()
 
         def _run():
-            frames = extract_sampled_frames(file_path)
+            frames = extract_sampled_frames(file_path, num_frames=FAST_FRAME_COUNT)
             face_frames = detect_and_crop_faces(frames)  # (N, 224, 224, 3)
             batch = np.expand_dims(face_frames, axis=0)  # (1, N, 224, 224, 3)
             probability = model_wrapper.predict_batch(batch)
 
-            # Grad-CAM on a single representative (middle) frame for explainability
-            mid_idx = len(frames) // 2
+            # Explain the same representative frame used by the fast path.
+            mid_idx = 0
             representative_frame = np.expand_dims(face_frames[mid_idx], axis=0)
             heatmap = compute_gradcam_heatmap(
-                model_wrapper.model.get_layer("efficientnet_b4_td").layer,
+                model_wrapper.backbone_submodel(),
                 representative_frame,
                 model_wrapper.last_conv_layer_name(),
+                model_wrapper.gradcam_model(),
             )
             gradcam_filename = render_gradcam_overlay(face_frames[mid_idx], heatmap, reports_folder)
             return probability, gradcam_filename, len(frames)
@@ -71,8 +88,8 @@ class VideoDetector(BaseDetector):
 
     def _build_explanation(self, verdict, probability, frame_count):
         base = (
-            f"Analyzed {frame_count} sampled frames using an EfficientNet-B4 backbone with "
-            f"temporal (Bidirectional LSTM) aggregation across the detected face region. "
+            f"Analyzed {frame_count} sampled frames using an Xception backbone with "
+            f"LSTM temporal aggregation across the detected face region. "
         )
         if verdict == "deepfake":
             base += (

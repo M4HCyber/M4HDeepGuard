@@ -68,8 +68,7 @@ class LoginResource(Resource):
 
         response_body = {"user": user.to_public_dict(), "accessToken": tokens["accessToken"]}
         resp = current_app.make_response(response_body)
-        if data.get("rememberMe"):
-            set_refresh_cookies(resp, tokens["refreshToken"])
+        set_refresh_cookies(resp, tokens["refreshToken"])
         return resp
 
 

@@ -96,6 +96,7 @@ class DetectionResult(db.Model):
             "inferenceTimeMs": self.inference_time_ms,
             "explanation": self.explanation,
             "recommendations": self.recommendations or [],
+            "rawModelOutput": self.raw_model_output or {},
             "gradcamImagePath": self.gradcam_image_path,
             "mfccImagePath": self.mfcc_image_path,
             "createdAt": self.created_at.isoformat() if self.created_at else None,
